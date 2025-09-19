@@ -1,0 +1,2321 @@
+import React, { useState, useEffect, useRef } from 'react';
+import * as THREE from 'three';
+
+const NeuralObservatory = () => {
+  const mountRef = useRef(null);
+  const sceneRef = useRef(null);
+  const rendererRef = useRef(null);
+  const brainGroupRef = useRef(null);
+  const pathwaysGroupRef = useRef(null);
+  const activationGroupRef = useRef(null);
+  const neuronGroupRef = useRef(null);
+  const fiberBundleGroupRef = useRef(null);
+  const oscillationGroupRef = useRef(null);
+  const cameraRef = useRef(null);
+  const panelRef = useRef(null);
+  const animationRef = useRef(null);
+  const [inputText, setInputText] = useState("The beautiful red bird gracefully flew through the bright blue sky while singing melodiously");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [currentToken, setCurrentToken] = useState(0);
+  const [modelLoaded, setModelLoaded] = useState(false);
+  const [isLoadingModel, setIsLoadingModel] = useState(false);
+  const [attentionData, setAttentionData] = useState([]);
+  const [showPathways, setShowPathways] = useState(true);
+  const [showNeuronFiring, setShowNeuronFiring] = useState(true);
+  const [showFiberBundles, setShowFiberBundles] = useState(true);
+  const [showOscillations, setShowOscillations] = useState(true);
+  const [activationHistory, setActivationHistory] = useState([]);
+  const [realTimeMode, setRealTimeMode] = useState(false);
+  
+  // Enhanced transformer analysis options
+  const [analysisOptions, setAnalysisOptions] = useState({
+    modelType: 'gpt2',
+    analysisMode: 'attention',
+    selectedLayers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    selectedHeads: [0, 1, 2, 3, 4, 5, 6, 7],
+    visualizationMode: 'cascading',
+    animationSpeed: 1.0,
+    neuralOscillations: true,
+    detailedMetrics: true
+  });
+
+  // Analysis results and metrics
+  const [analysisResults, setAnalysisResults] = useState({
+    totalActivations: 0,
+    peakIntensity: 0,
+    dominantRegions: [],
+    processingTime: 0,
+    attentionScores: [],
+    layerContributions: {},
+    headActivations: {},
+    semanticComplexity: 0
+  });
+
+  // Enhanced transformer data
+  const [transformerData, setTransformerData] = useState({
+    tokens: [],
+    attentionWeights: null,
+    layerActivations: null,
+    headActivations: null,
+    gradients: null,
+    currentLayer: 0,
+    totalLayers: 12,
+    wordAnalysis: [],
+    processingStats: {}
+  });
+
+  // UI Panel state
+  const [panelPosition, setPanelPosition] = useState({ x: 20, y: 20 });
+  const [panelSize, setPanelSize] = useState({ width: 580, height: 850 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
+
+  // Camera controls
+  const [cameraControls, setCameraControls] = useState({
+    radius: 16,
+    theta: 0,
+    phi: Math.PI / 2,
+    autoRotate: true,
+    rotationSpeed: 0.003
+  });
+
+  // Brain regions with enhanced properties (keeping structure, adding animation properties)
+  const brainRegions = {
+    // LEFT HEMISPHERE - Language dominant
+    leftFrontalCortex: { 
+      pos: [-2.8, 1.2, 1.0], 
+      color: 0x00ff88, 
+      size: [1.6, 1.4, 2.0],
+      function: "Motor control, speech production",
+      gyriPattern: 'motor',
+      transformerLayers: [4, 5],
+      attentionHeads: ['motor', 'output'],
+      languageRole: 'motor_speech',
+      neuronCount: 150,
+      oscillationFreq: 8.0, // Alpha waves for motor control
+      preferredSignals: ['motor', 'speech_output']
+    },
+    brocasArea: { 
+      pos: [-2.4, 1.6, 1.8], 
+      color: 0x00dd77, 
+      size: [0.8, 0.6, 1.0],
+      function: "Broca's Area - Speech production, syntax, grammar",
+      gyriPattern: 'prefrontal',
+      transformerLayers: [3, 4, 5],
+      attentionHeads: ['syntax', 'grammar', 'speech_production'],
+      languageRole: 'speech_production',
+      neuronCount: 200,
+      oscillationFreq: 12.0, // Beta waves for language production
+      preferredSignals: ['syntax', 'grammar', 'production']
+    },
+    leftPrefrontalCortex: { 
+      pos: [-2.2, 2.4, 2.4], 
+      color: 0x00cc66, 
+      size: [1.4, 1.0, 1.6],
+      function: "Executive functions, working memory, language planning",
+      gyriPattern: 'prefrontal',
+      transformerLayers: [2, 3, 4],
+      attentionHeads: ['attention', 'working_memory', 'planning'],
+      languageRole: 'language_planning',
+      neuronCount: 180,
+      oscillationFreq: 20.0, // Gamma waves for executive control
+      preferredSignals: ['attention', 'working_memory', 'executive']
+    },
+    leftParietalCortex: { 
+      pos: [-2.6, 2.6, -0.4], 
+      color: 0x4488ff, 
+      size: [1.5, 1.2, 1.8],
+      function: "Sensory integration, spatial language processing",
+      gyriPattern: 'parietal',
+      transformerLayers: [1, 2, 3],
+      attentionHeads: ['spatial', 'integration', 'sensory'],
+      languageRole: 'spatial_language',
+      neuronCount: 160,
+      oscillationFreq: 10.0, // Alpha waves for integration
+      preferredSignals: ['spatial', 'integration', 'sensory']
+    },
+    wernickeArea: { 
+      pos: [-3.4, 0.4, -0.2], 
+      color: 0xff2266, 
+      size: [1.0, 0.8, 1.2],
+      function: "Wernicke's Area - Language comprehension, semantic processing",
+      gyriPattern: 'temporal',
+      transformerLayers: [1, 2, 3],
+      attentionHeads: ['semantic', 'comprehension', 'word_meaning'],
+      languageRole: 'comprehension',
+      neuronCount: 220,
+      oscillationFreq: 15.0, // Beta-gamma for semantic processing
+      preferredSignals: ['semantic', 'comprehension', 'meaning']
+    },
+    leftTemporalCortex: { 
+      pos: [-3.2, -0.2, -0.8], 
+      color: 0xff4488, 
+      size: [1.8, 1.6, 2.4],
+      function: "Superior temporal gyrus, auditory processing, phonological",
+      gyriPattern: 'temporal',
+      transformerLayers: [0, 1, 2],
+      attentionHeads: ['phonological', 'auditory', 'word_form'],
+      languageRole: 'phonological',
+      neuronCount: 250,
+      oscillationFreq: 6.0, // Theta waves for phonological processing
+      preferredSignals: ['phonological', 'auditory', 'temporal']
+    },
+    leftOccipitalCortex: { 
+      pos: [-1.8, 1.2, -3.0], 
+      color: 0xffaa00, 
+      size: [1.2, 1.4, 1.4],
+      function: "Visual word form area, reading, visual processing",
+      gyriPattern: 'occipital',
+      transformerLayers: [0, 1],
+      attentionHeads: ['visual_word_form', 'reading', 'visual_features'],
+      languageRole: 'visual_word_processing',
+      neuronCount: 140,
+      oscillationFreq: 25.0, // High gamma for visual processing
+      preferredSignals: ['visual', 'reading', 'word_form']
+    },
+    
+    // RIGHT HEMISPHERE - Context and prosody
+    rightFrontalCortex: { 
+      pos: [2.8, 1.2, 1.0], 
+      color: 0x00ff88, 
+      size: [1.6, 1.4, 2.0],
+      function: "Motor control, prosody, facial expressions",
+      gyriPattern: 'motor',
+      transformerLayers: [10, 11],
+      attentionHeads: ['prosody', 'expression', 'motor'],
+      languageRole: 'prosody',
+      neuronCount: 150,
+      oscillationFreq: 8.0,
+      preferredSignals: ['prosody', 'expression', 'motor']
+    },
+    rightPrefrontalCortex: { 
+      pos: [2.4, 2.4, 2.2], 
+      color: 0x00cc66, 
+      size: [1.4, 1.0, 1.6],
+      function: "Context understanding, pragmatics, attention",
+      gyriPattern: 'prefrontal',
+      transformerLayers: [8, 9, 10],
+      attentionHeads: ['context', 'pragmatics', 'discourse'],
+      languageRole: 'context',
+      neuronCount: 180,
+      oscillationFreq: 18.0,
+      preferredSignals: ['context', 'pragmatics', 'discourse']
+    },
+    rightParietalCortex: { 
+      pos: [2.6, 2.6, -0.4], 
+      color: 0x4488ff, 
+      size: [1.5, 1.2, 1.8],
+      function: "Spatial context, metaphor, global processing",
+      gyriPattern: 'parietal',
+      transformerLayers: [7, 8, 9],
+      attentionHeads: ['spatial_context', 'metaphor', 'global'],
+      languageRole: 'spatial_context',
+      neuronCount: 160,
+      oscillationFreq: 10.0,
+      preferredSignals: ['spatial_context', 'metaphor', 'global']
+    },
+    rightTemporalCortex: { 
+      pos: [3.2, 0.0, -0.6], 
+      color: 0xff4488, 
+      size: [1.8, 1.6, 2.4],
+      function: "Prosody processing, music, intonation patterns",
+      gyriPattern: 'temporal',
+      transformerLayers: [6, 7, 8],
+      attentionHeads: ['prosody_processing', 'intonation', 'music'],
+      languageRole: 'prosodic',
+      neuronCount: 200,
+      oscillationFreq: 7.0,
+      preferredSignals: ['prosody', 'intonation', 'music']
+    },
+    rightOccipitalCortex: { 
+      pos: [1.8, 1.2, -3.0], 
+      color: 0xffaa00, 
+      size: [1.2, 1.4, 1.4],
+      function: "Visual context, spatial vision, scene processing",
+      gyriPattern: 'occipital',
+      transformerLayers: [6, 7],
+      attentionHeads: ['visual_context', 'spatial_vision', 'scene'],
+      languageRole: 'visual_context',
+      neuronCount: 140,
+      oscillationFreq: 30.0,
+      preferredSignals: ['visual_context', 'spatial_vision']
+    },
+    
+    // DEEP STRUCTURES - Memory and emotion
+    leftHippocampus: { 
+      pos: [-1.8, -0.6, -1.0], 
+      color: 0xff6666, 
+      size: [0.4, 1.0, 1.4],
+      function: "Episodic memory, word learning, sequence memory",
+      transformerLayers: [3, 4, 5],
+      attentionHeads: ['episodic_memory', 'word_learning', 'sequence'],
+      languageRole: 'memory_formation',
+      neuronCount: 100,
+      oscillationFreq: 4.0, // Theta waves for memory
+      preferredSignals: ['memory', 'learning', 'sequence']
+    },
+    rightHippocampus: { 
+      pos: [1.8, -0.6, -1.0], 
+      color: 0xff6666, 
+      size: [0.4, 1.0, 1.4],
+      function: "Spatial memory, context memory, narrative",
+      transformerLayers: [8, 9, 10],
+      attentionHeads: ['spatial_memory', 'context_memory', 'narrative'],
+      languageRole: 'contextual_memory',
+      neuronCount: 100,
+      oscillationFreq: 5.0,
+      preferredSignals: ['spatial_memory', 'context', 'narrative']
+    },
+    leftAmygdala: { 
+      pos: [-1.6, -1.0, 0.0], 
+      color: 0xff3366, 
+      size: [0.5, 0.5, 0.8],
+      function: "Emotional language, threat words, sentiment",
+      transformerLayers: [2, 3],
+      attentionHeads: ['emotion', 'sentiment', 'threat_detection'],
+      languageRole: 'emotional_language',
+      neuronCount: 80,
+      oscillationFreq: 16.0, // Beta waves for emotion
+      preferredSignals: ['emotion', 'sentiment', 'threat']
+    },
+    rightAmygdala: { 
+      pos: [1.6, -1.0, 0.0], 
+      color: 0xff3366, 
+      size: [0.5, 0.5, 0.8],
+      function: "Emotional context, social cues, pragmatics",
+      transformerLayers: [9, 10],
+      attentionHeads: ['emotional_context', 'social_cues', 'pragmatic_emotion'],
+      languageRole: 'emotional_context',
+      neuronCount: 80,
+      oscillationFreq: 14.0,
+      preferredSignals: ['emotional_context', 'social', 'pragmatic']
+    },
+    
+    // NEUROTRANSMITTER AND ATTENTION CENTERS
+    vta: { 
+      pos: [0, -1.4, 0.6], 
+      color: 0xff0066, 
+      size: [0.4, 0.4, 0.5],
+      function: "Attention/reward system - language motivation, attention weights",
+      transformerLayers: 'all',
+      attentionHeads: ['attention_weights', 'motivation', 'reward'],
+      languageRole: 'attention_control',
+      neuronCount: 60,
+      oscillationFreq: 22.0, // High beta for attention
+      preferredSignals: ['attention', 'reward', 'motivation']
+    },
+    substantiaNigra: {
+      pos: [0, -1.6, 0.0], 
+      color: 0xcc0044, 
+      size: [0.5, 0.3, 0.4],
+      function: "Speech motor control, articulation planning",
+      transformerLayers: [11],
+      attentionHeads: ['articulation', 'speech_motor', 'output'],
+      languageRole: 'speech_motor',
+      neuronCount: 70,
+      oscillationFreq: 13.0,
+      preferredSignals: ['articulation', 'motor', 'output']
+    },
+    rapheNuclei: {
+      pos: [0, -1.8, -0.4], 
+      color: 0x0066ff, 
+      size: [0.3, 0.8, 0.4],
+      function: "Language mood, context weighting, confidence",
+      transformerLayers: 'all',
+      attentionHeads: ['confidence', 'context_weighting', 'mood'],
+      languageRole: 'language_mood',
+      neuronCount: 50,
+      oscillationFreq: 11.0,
+      preferredSignals: ['mood', 'confidence', 'context_weight']
+    },
+    
+    // CENTRAL STRUCTURES
+    cerebellum: { 
+      pos: [0, -2.4, -2.2], 
+      color: 0x8844ff, 
+      size: [2.6, 1.4, 1.6],
+      function: "Language timing, phonological processing, error correction",
+      transformerLayers: 'residual',
+      attentionHeads: ['timing', 'phonological_fine_tuning', 'error_correction'],
+      languageRole: 'language_timing',
+      neuronCount: 300,
+      oscillationFreq: 9.0,
+      preferredSignals: ['timing', 'coordination', 'error_correction']
+    },
+    brainstem: { 
+      pos: [0, -1.8, 0.0], 
+      color: 0xff8844, 
+      size: [0.7, 2.0, 0.9],
+      function: "Basic auditory processing, arousal for language",
+      transformerLayers: [-1],
+      attentionHeads: ['auditory_input', 'arousal', 'basic_processing'],
+      languageRole: 'input_processing',
+      neuronCount: 90,
+      oscillationFreq: 3.0, // Delta waves for basic functions
+      preferredSignals: ['auditory', 'arousal', 'basic']
+    },
+    corpusCallosum: { 
+      pos: [0, 0.6, 0.2], 
+      color: 0xcccccc, 
+      size: [0.3, 0.5, 2.0],
+      function: "Left-right language coordination, bilateral processing",
+      transformerLayers: 'skip',
+      attentionHeads: ['bilateral_processing', 'hemispheric_coordination'],
+      languageRole: 'interhemispheric',
+      neuronCount: 120,
+      oscillationFreq: 40.0, // Gamma for coordination
+      preferredSignals: ['bilateral', 'coordination', 'transfer']
+    }
+  };
+
+  // Enhanced fiber bundles with animation properties
+  const fiberBundles = {
+    arcuateFasciculus: {
+      name: "Arcuate Fasciculus",
+      from: 'wernickeArea',
+      to: 'brocasArea',
+      fiberCount: 12,
+      color: 0xff6699,
+      function: "Language comprehension to production pathway",
+      bundleWidth: 0.25,
+      signalSpeed: 0.025,
+      preferredFreq: 15.0
+    },
+    superiorLongitudinal: {
+      name: "Superior Longitudinal Fasciculus",
+      from: 'leftParietalCortex',
+      to: 'leftPrefrontalCortex',
+      fiberCount: 10,
+      color: 0x66ffcc,
+      function: "Attention and working memory pathway",
+      bundleWidth: 0.2,
+      signalSpeed: 0.03,
+      preferredFreq: 20.0
+    },
+    uncinate: {
+      name: "Uncinate Fasciculus",
+      from: 'leftTemporalCortex',
+      to: 'leftPrefrontalCortex',
+      fiberCount: 8,
+      color: 0xccff66,
+      function: "Semantic memory to executive control",
+      bundleWidth: 0.15,
+      signalSpeed: 0.02,
+      preferredFreq: 12.0
+    },
+    corporaCallosum1: {
+      name: "Corpus Callosum - Frontal",
+      from: 'leftFrontalCortex',
+      to: 'rightFrontalCortex',
+      fiberCount: 15,
+      color: 0xffffff,
+      function: "Inter-hemispheric motor coordination",
+      bundleWidth: 0.3,
+      signalSpeed: 0.035,
+      preferredFreq: 40.0
+    },
+    corporaCallosum2: {
+      name: "Corpus Callosum - Temporal",
+      from: 'leftTemporalCortex',
+      to: 'rightTemporalCortex',
+      fiberCount: 12,
+      color: 0xcccccc,
+      function: "Inter-hemispheric language coordination",
+      bundleWidth: 0.25,
+      signalSpeed: 0.03,
+      preferredFreq: 35.0
+    },
+    frontoStriaatal: {
+      name: "Fronto-Striatal",
+      from: 'brocasArea',
+      to: 'substantiaNigra',
+      fiberCount: 8,
+      color: 0xff9966,
+      function: "Speech motor control pathway",
+      bundleWidth: 0.12,
+      signalSpeed: 0.022,
+      preferredFreq: 13.0
+    },
+    limbicCircuit: {
+      name: "Limbic Circuit",
+      from: 'leftAmygdala',
+      to: 'leftHippocampus',
+      fiberCount: 6,
+      color: 0xff6666,
+      function: "Emotional memory pathway",
+      bundleWidth: 0.1,
+      signalSpeed: 0.018,
+      preferredFreq: 8.0
+    },
+    corticoCerebellar: {
+      name: "Cortico-Cerebellar",
+      from: 'leftTemporalCortex',
+      to: 'cerebellum',
+      fiberCount: 10,
+      color: 0x9966ff,
+      function: "Language timing and coordination",
+      bundleWidth: 0.18,
+      signalSpeed: 0.025,
+      preferredFreq: 9.0
+    }
+  };
+
+  // Enhanced transformer model options
+  const modelOptions = {
+    gpt2: {
+      name: "GPT-2",
+      description: "Generative language model - 12 layers, 768 dim",
+      layers: 12,
+      heads: 12,
+      features: ['autoregressive', 'causal_attention', 'language_generation']
+    },
+    bert: {
+      name: "BERT",
+      description: "Bidirectional encoder - 12 layers, 768 dim", 
+      layers: 12,
+      heads: 12,
+      features: ['bidirectional', 'masked_language', 'sentence_understanding']
+    },
+    gpt3: {
+      name: "GPT-3 (Simulated)",
+      description: "Large language model - 96 layers, 12288 dim",
+      layers: 96,
+      heads: 96,
+      features: ['few_shot', 'emergent_abilities', 'large_scale']
+    },
+    t5: {
+      name: "T5",
+      description: "Text-to-text transformer - 12 layers",
+      layers: 12,
+      heads: 12,
+      features: ['encoder_decoder', 'text_to_text', 'multitask']
+    }
+  };
+
+  const analysisOptions_list = {
+    attention: "Attention Weight Analysis",
+    gradient: "Gradient-based Attribution", 
+    activation: "Layer Activation Analysis",
+    integrated: "Integrated Gradients",
+    rollout: "Attention Rollout",
+    flow: "Attention Flow Analysis"
+  };
+
+  const visualizationModes = {
+    cascading: "Cascading Activation",
+    layered: "Layer-by-Layer",
+    synchronized: "Synchronized Firing",
+    oscillatory: "Neural Oscillations",
+    realtime: "Real-time Processing"
+  };
+
+  // Create neural oscillation effect
+  const createOscillation = (regionPos, frequency, amplitude = 0.5) => {
+    const geometry = new THREE.RingGeometry(0.8, 1.2, 32);
+    const material = new THREE.MeshBasicMaterial({
+      color: brainRegions[Object.keys(brainRegions).find(key => 
+        brainRegions[key].pos[0] === regionPos[0] && 
+        brainRegions[key].pos[1] === regionPos[1] && 
+        brainRegions[key].pos[2] === regionPos[2]
+      )]?.color || 0xffffff,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide
+    });
+    
+    const oscillation = new THREE.Mesh(geometry, material);
+    oscillation.position.set(...regionPos);
+    oscillation.userData = {
+      frequency: frequency,
+      amplitude: amplitude,
+      startTime: Date.now(),
+      maxRadius: 2.0,
+      lifespan: 5000 // 5 second oscillation
+    };
+    
+    return oscillation;
+  };
+
+  // Enhanced word analysis with transformer-specific features
+  const analyzeWordWithTransformer = (word, tokenIndex, totalTokens, modelType, analysisMode) => {
+    const wordLower = word.toLowerCase();
+    const analysis = {
+      word: word,
+      tokenIndex: tokenIndex,
+      activationPattern: [],
+      linguisticFeatures: [],
+      semanticCategory: '',
+      processingCascade: [],
+      transformerSpecific: {
+        modelType: modelType,
+        analysisMode: analysisMode,
+        attentionScore: 0,
+        layerContributions: {},
+        headActivations: {},
+        gradientMagnitude: 0
+      }
+    };
+
+    // Model-specific processing
+    if (modelType === 'bert') {
+      // BERT processes bidirectionally
+      analysis.transformerSpecific.bidirectional = true;
+      analysis.transformerSpecific.maskProbability = Math.random() * 0.3 + 0.1;
+    } else if (modelType === 'gpt2' || modelType === 'gpt3') {
+      // GPT models are autoregressive
+      analysis.transformerSpecific.autoregressivePos = tokenIndex / totalTokens;
+      analysis.transformerSpecific.generationProb = Math.random() * 0.8 + 0.2;
+    }
+
+    // Enhanced semantic analysis
+    if (['the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'by', 'for', 'with', 'through'].includes(wordLower)) {
+      analysis.semanticCategory = 'function_word';
+      analysis.linguisticFeatures = ['grammatical', 'structural', 'high_frequency'];
+      analysis.transformerSpecific.attentionScore = 0.3 + Math.random() * 0.2;
+      analysis.processingCascade = [
+        { region: 'leftTemporalCortex', delay: 0, intensity: 0.7, role: 'phonological_processing' },
+        { region: 'brocasArea', delay: 80, intensity: 1.1, role: 'syntactic_processing' },
+        { region: 'leftPrefrontalCortex', delay: 160, intensity: 0.8, role: 'structural_integration' }
+      ];
+    } else if (['beautiful', 'red', 'bright', 'blue', 'gracefully', 'melodiously', 'lovely', 'stunning', 'gorgeous'].includes(wordLower)) {
+      analysis.semanticCategory = 'descriptive_adjective';
+      analysis.linguisticFeatures = ['descriptive', 'visual', 'aesthetic', 'evaluative'];
+      analysis.transformerSpecific.attentionScore = 0.8 + Math.random() * 0.2;
+      analysis.processingCascade = [
+        { region: 'leftOccipitalCortex', delay: 0, intensity: 1.3, role: 'visual_word_form' },
+        { region: 'wernickeArea', delay: 60, intensity: 1.4, role: 'semantic_access' },
+        { region: 'rightOccipitalCortex', delay: 120, intensity: 1.2, role: 'visual_imagery' },
+        { region: 'rightParietalCortex', delay: 180, intensity: 1.0, role: 'spatial_imagery' },
+        { region: 'leftAmygdala', delay: 240, intensity: 0.9, role: 'aesthetic_emotion' },
+        { region: 'vta', delay: 300, intensity: 0.7, role: 'reward_response' }
+      ];
+    } else if (['bird', 'sky', 'tree', 'flower', 'sun', 'moon', 'star', 'clouds', 'mountain'].includes(wordLower)) {
+      analysis.semanticCategory = 'concrete_noun';
+      analysis.linguisticFeatures = ['concrete', 'imageable', 'natural', 'high_concreteness'];
+      analysis.transformerSpecific.attentionScore = 0.9 + Math.random() * 0.1;
+      analysis.processingCascade = [
+        { region: 'leftTemporalCortex', delay: 0, intensity: 1.0, role: 'lexical_access' },
+        { region: 'wernickeArea', delay: 50, intensity: 1.3, role: 'semantic_retrieval' },
+        { region: 'leftHippocampus', delay: 100, intensity: 1.1, role: 'memory_activation' },
+        { region: 'rightOccipitalCortex', delay: 150, intensity: 1.2, role: 'visual_imagery' },
+        { region: 'rightTemporalCortex', delay: 200, intensity: 0.8, role: 'contextual_associations' },
+        { region: 'rightHippocampus', delay: 250, intensity: 0.9, role: 'episodic_retrieval' }
+      ];
+    } else if (['flew', 'singing', 'running', 'dancing', 'moving', 'walking', 'jumping', 'soaring'].includes(wordLower)) {
+      analysis.semanticCategory = 'action_verb';
+      analysis.linguisticFeatures = ['action', 'dynamic', 'motor', 'eventive'];
+      analysis.transformerSpecific.attentionScore = 0.85 + Math.random() * 0.15;
+      analysis.processingCascade = [
+        { region: 'leftTemporalCortex', delay: 0, intensity: 0.9, role: 'phonological_processing' },
+        { region: 'wernickeArea', delay: 60, intensity: 1.1, role: 'verb_semantics' },
+        { region: 'leftFrontalCortex', delay: 120, intensity: 1.2, role: 'motor_imagery' },
+        { region: 'cerebellum', delay: 180, intensity: 1.0, role: 'action_timing' },
+        { region: 'rightParietalCortex', delay: 240, intensity: 0.8, role: 'spatial_action' },
+        { region: 'substantiaNigra', delay: 300, intensity: 0.7, role: 'motor_control' }
+      ];
+    } else if (['happy', 'sad', 'angry', 'excited', 'afraid', 'joyful', 'worried', 'delighted', 'anxious'].includes(wordLower)) {
+      analysis.semanticCategory = 'emotion_word';
+      analysis.linguisticFeatures = ['emotional', 'evaluative', 'subjective', 'valenced'];
+      analysis.transformerSpecific.attentionScore = 1.0;
+      analysis.processingCascade = [
+        { region: 'leftTemporalCortex', delay: 0, intensity: 0.9, role: 'word_recognition' },
+        { region: 'wernickeArea', delay: 40, intensity: 1.2, role: 'emotional_semantics' },
+        { region: 'leftAmygdala', delay: 80, intensity: 1.5, role: 'emotion_processing' },
+        { region: 'rightAmygdala', delay: 120, intensity: 1.3, role: 'emotional_context' },
+        { region: 'vta', delay: 160, intensity: 1.1, role: 'emotional_salience' },
+        { region: 'rightPrefrontalCortex', delay: 220, intensity: 0.9, role: 'emotional_regulation' },
+        { region: 'rapheNuclei', delay: 280, intensity: 0.8, role: 'mood_modulation' }
+      ];
+    } else {
+      analysis.semanticCategory = 'content_word';
+      analysis.linguisticFeatures = ['semantic', 'meaningful', 'content'];
+      analysis.transformerSpecific.attentionScore = 0.6 + Math.random() * 0.3;
+      analysis.processingCascade = [
+        { region: 'leftTemporalCortex', delay: 0, intensity: 0.9, role: 'lexical_processing' },
+        { region: 'wernickeArea', delay: 70, intensity: 1.0, role: 'semantic_processing' },
+        { region: 'leftPrefrontalCortex', delay: 140, intensity: 0.8, role: 'integration' }
+      ];
+    }
+
+    // Add baseline temporal processing and oscillations
+    if (!analysis.processingCascade.find(c => c.region === 'leftTemporalCortex')) {
+      analysis.processingCascade.unshift({
+        region: 'leftTemporalCortex', 
+        delay: 0, 
+        intensity: 0.7, 
+        role: 'baseline_processing'
+      });
+    }
+
+    // Add interhemispheric coordination
+    analysis.processingCascade.push({
+      region: 'corpusCallosum',
+      delay: 350,
+      intensity: 0.6,
+      role: 'hemispheric_integration'
+    });
+
+    // Calculate transformer-specific metrics
+    analysis.transformerSpecific.layerContributions = {};
+    analysis.transformerSpecific.headActivations = {};
+    
+    const model = modelOptions[modelType];
+    for (let layer = 0; layer < model.layers; layer++) {
+      analysis.transformerSpecific.layerContributions[layer] = Math.random() * 0.8 + 0.2;
+    }
+    
+    for (let head = 0; head < model.heads; head++) {
+      analysis.transformerSpecific.headActivations[head] = Math.random() * 0.9 + 0.1;
+    }
+
+    return analysis;
+  };
+
+  // Enhanced transformer forward pass simulation
+  const simulateEnhancedTransformerForwardPass = async (text, options) => {
+    const { modelType, analysisMode, selectedLayers, selectedHeads } = options;
+    const words = text.split(' ');
+    const tokens = words.map((word, idx) => ({
+      token: word,
+      tokenId: idx,
+      position: idx,
+      analysis: analyzeWordWithTransformer(word, idx, words.length, modelType, analysisMode)
+    }));
+
+    const model = modelOptions[modelType];
+    const layers = model.layers;
+    const heads = model.heads;
+    const seqLen = tokens.length;
+    
+    // Simulate more sophisticated attention patterns based on model type
+    const attentionWeights = Array(layers).fill().map((_, layer) => 
+      Array(heads).fill().map((_, head) => {
+        const attention = Array(seqLen).fill().map(() => Array(seqLen).fill(0));
+        
+        for (let i = 0; i < seqLen; i++) {
+          for (let j = 0; j < seqLen; j++) {
+            let weight = 0;
+            
+            if (modelType === 'bert') {
+              // BERT: bidirectional attention
+              const distance = Math.abs(i - j);
+              weight += Math.exp(-distance * 0.2) * 0.7;
+              
+              // Boost for semantic relationships
+              if (tokens[i].analysis.semanticCategory === tokens[j].analysis.semanticCategory) {
+                weight *= 1.4;
+              }
+            } else if (modelType.startsWith('gpt')) {
+              // GPT: causal (masked) attention
+              if (j <= i) {
+                weight += Math.exp(-(i - j) * 0.3) * 0.8;
+                
+                // Later layers focus more on content words
+                if (layer > layers * 0.6 && !['the', 'a', 'an'].includes(tokens[j].token.toLowerCase())) {
+                  weight *= 1.6;
+                }
+              }
+            }
+            
+            // Layer-specific patterns
+            if (layer < layers * 0.3) {
+              // Early layers: local patterns
+              if (Math.abs(i - j) <= 3) weight *= 1.2;
+            } else if (layer < layers * 0.7) {
+              // Middle layers: syntactic patterns
+              if (tokens[j].analysis.linguisticFeatures.includes('grammatical')) {
+                weight *= 1.3;
+              }
+            } else {
+              // Later layers: semantic patterns
+              if (tokens[j].analysis.transformerSpecific.attentionScore > 0.7) {
+                weight *= 1.8;
+              }
+            }
+            
+            attention[i][j] = Math.max(0, weight + Math.random() * 0.1 - 0.05);
+          }
+          
+          // Normalize attention weights
+          const sum = attention[i].reduce((s, w) => s + w, 0);
+          if (sum > 0) {
+            attention[i] = attention[i].map(w => w / sum);
+          }
+        }
+        
+        return attention;
+      })
+    );
+
+    // Generate layer activations
+    const layerActivations = Array(layers).fill().map((_, layer) => {
+      return tokens.map((token, pos) => {
+        const baseActivation = token.analysis.transformerSpecific.attentionScore;
+        const layerBoost = Math.sin((layer / layers) * Math.PI) * 0.5 + 0.5;
+        const activation = baseActivation * layerBoost * (0.8 + Math.random() * 0.4);
+        
+        return {
+          tokenId: pos,
+          activation: activation,
+          gradients: Math.random() * 0.8 + 0.2,
+          layerContribution: token.analysis.transformerSpecific.layerContributions[layer] || 0.5
+        };
+      });
+    });
+
+    // Calculate processing statistics
+    const processingStats = {
+      totalTokens: tokens.length,
+      avgAttention: attentionWeights.flat().flat().flat().reduce((s, w) => s + w, 0) / (layers * heads * seqLen * seqLen),
+      peakActivation: Math.max(...layerActivations.flat().map(a => a.activation)),
+      semanticComplexity: tokens.reduce((sum, t) => sum + t.analysis.transformerSpecific.attentionScore, 0) / tokens.length,
+      modelSpecificMetrics: {
+        modelType: modelType,
+        layers: layers,
+        heads: heads,
+        parameters: modelType === 'gpt3' ? '175B' : modelType === 'bert' ? '110M' : '124M'
+      }
+    };
+
+    return {
+      tokens,
+      attentionWeights,
+      layerActivations,
+      headActivations: attentionWeights,
+      gradients: layerActivations.map(layer => layer.map(token => token.gradients)),
+      totalLayers: layers,
+      wordAnalysis: tokens.map(t => t.analysis),
+      processingStats
+    };
+  };
+
+  // Enhanced neural firing with oscillations
+  const triggerEnhancedNeuralFiring = (regionName, intensity, delay = 0, withOscillations = true) => {
+    setTimeout(() => {
+      if (!neuronGroupRef.current) return;
+      
+      const region = brainRegions[regionName];
+      if (!region) return;
+
+      const regionNeurons = neuronGroupRef.current.children.find(group => 
+        group.userData.regionName === regionName
+      );
+      
+      if (regionNeurons && regionNeurons.userData.neurons) {
+        const { neurons } = regionNeurons.userData;
+        const currentTime = Date.now();
+        
+        // Enhanced firing pattern
+        const neuronsToFire = Math.floor(neurons.length * intensity * 0.8);
+        const shuffledNeurons = [...neurons].sort(() => Math.random() - 0.5);
+        
+        for (let i = 0; i < neuronsToFire; i++) {
+          const neuron = shuffledNeurons[i];
+          const firingDelay = (i / neuronsToFire) * 200; // Spread firing over 200ms
+          
+          setTimeout(() => {
+            // Enhanced neuron animation
+            neuron.material.opacity = Math.min(1.0, neuron.userData.baseOpacity + intensity * 0.8);
+            neuron.material.emissive.setHex(neuron.userData.baseColor);
+            neuron.material.emissiveIntensity = intensity * 0.7;
+            
+            const pulseScale = 1 + intensity * 1.2;
+            neuron.scale.setScalar(pulseScale);
+            
+            neuron.userData.firingRate = intensity;
+            neuron.userData.lastFired = currentTime + firingDelay;
+            
+            // Enhanced synaptic propagation
+            neuron.userData.connections.forEach((conn, connIndex) => {
+              setTimeout(() => {
+                conn.line.material.opacity = Math.min(0.9, conn.line.userData.baseOpacity + intensity * conn.strength * 1.2);
+                conn.line.material.emissive.setHex(neuron.userData.baseColor);
+                conn.line.material.emissiveIntensity = intensity * 0.4;
+                conn.line.userData.active = true;
+                
+                // Cascade to connected neuron
+                if (Math.random() < conn.strength * intensity) {
+                  setTimeout(() => {
+                    conn.target.material.opacity = Math.min(0.9, conn.target.userData.baseOpacity + intensity * 0.5);
+                    conn.target.material.emissive.setHex(conn.target.userData.baseColor);
+                    conn.target.material.emissiveIntensity = intensity * 0.4;
+                    conn.target.scale.setScalar(1 + intensity * 0.8);
+                    conn.target.userData.firingRate = intensity * 0.6;
+                  }, 30 + Math.random() * 70); // Variable synaptic delay
+                }
+              }, connIndex * 20); // Stagger connection activations
+            });
+          }, firingDelay);
+        }
+        
+        regionNeurons.userData.firingLevel = intensity;
+        regionNeurons.userData.lastActivation = currentTime;
+
+        // Create neural oscillation
+        if (withOscillations && showOscillations && oscillationGroupRef.current) {
+          const oscillation = createOscillation(region.pos, region.oscillationFreq, intensity);
+          oscillationGroupRef.current.add(oscillation);
+        }
+      }
+      
+      // Enhanced fiber bundle signals
+      if (fiberBundleGroupRef.current && showFiberBundles) {
+        Object.entries(fiberBundles).forEach(([bundleName, bundleInfo]) => {
+          if (bundleInfo.from === regionName) {
+            const bundleGroup = fiberBundleGroupRef.current.children.find(group =>
+              group.userData.bundleName === bundleName
+            );
+            
+            if (bundleGroup) {
+              const signalsToSend = Math.floor(bundleInfo.fiberCount * intensity * 0.7) + 1;
+              
+              for (let i = 0; i < signalsToSend; i++) {
+                setTimeout(() => {
+                  const fiberIndex = i % bundleGroup.children.length;
+                  const fiber = bundleGroup.children[fiberIndex];
+                  if (fiber && !fiber.userData.startTime) { // Only if it's a fiber, not a signal
+                    const signalColor = region.color;
+                    const signal = createEnhancedFiberSignal(fiber, signalColor, intensity, bundleInfo.preferredFreq);
+                    bundleGroup.add(signal);
+                    
+                    // Trigger receiving region after signal travel time
+                    const travelTime = (1 / bundleInfo.signalSpeed) * 50; // Convert to milliseconds
+                    setTimeout(() => {
+                      if (bundleInfo.to !== regionName) { // Avoid self-triggering
+                        triggerEnhancedNeuralFiring(bundleInfo.to, intensity * 0.6, 0, false);
+                      }
+                    }, travelTime);
+                  }
+                }, i * 30); // Stagger signals
+              }
+            }
+          }
+        });
+      }
+    }, delay);
+  };
+
+  // Enhanced fiber signal with oscillation patterns
+  const createEnhancedFiberSignal = (fiber, signalColor, intensity = 1.0, frequency = 10.0) => {
+    const geometry = new THREE.SphereGeometry(0.08, 12, 12);
+    const material = new THREE.MeshBasicMaterial({
+      color: signalColor,
+      transparent: true,
+      opacity: intensity * 0.95,
+      emissive: signalColor,
+      emissiveIntensity: intensity * 0.5
+    });
+    
+    const signal = new THREE.Mesh(geometry, material);
+    signal.userData = {
+      startTime: Date.now(),
+      progress: 0,
+      curve: fiber.userData.curve,
+      intensity: intensity,
+      lifespan: 2000 + Math.random() * 1000, // Variable travel time
+      baseColor: signalColor,
+      frequency: frequency,
+      oscillationPhase: Math.random() * Math.PI * 2
+    };
+    
+    return signal;
+  };
+
+  // Enhanced cortical geometry (keeping same as before)
+  const createCorticalGeometry = (size, gyriPattern = 'default') => {
+    const [width, height, depth] = size;
+    const geometry = new THREE.SphereGeometry(1, 80, 80);
+    
+    const vertices = geometry.attributes.position.array;
+    for (let i = 0; i < vertices.length; i += 3) {
+      const x = vertices[i];
+      const y = vertices[i + 1];
+      const z = vertices[i + 2];
+      
+      let gyriIntensity = 0.4;
+      let primaryFold = 1;
+      let secondaryFold = 1;
+      let tertiaryFold = 1;
+      
+      switch(gyriPattern) {
+        case 'motor':
+          primaryFold = Math.sin(y * 20) * Math.cos(z * 15);
+          secondaryFold = Math.sin(x * 25) * Math.cos(y * 18);
+          tertiaryFold = Math.sin(z * 30) * 0.6;
+          gyriIntensity = 0.45;
+          break;
+        case 'prefrontal':
+          primaryFold = Math.sin(x * 22) * Math.cos(y * 16) * Math.sin(z * 14);
+          secondaryFold = Math.cos(x * 28) * Math.sin(y * 20);
+          tertiaryFold = Math.sin(z * 18) * Math.cos(x * 12) * 0.7;
+          gyriIntensity = 0.5;
+          break;
+        case 'temporal':
+          primaryFold = Math.sin(z * 24) * Math.cos(y * 12);
+          secondaryFold = Math.sin(x * 16) * Math.cos(z * 20);
+          tertiaryFold = Math.sin(y * 28) * 0.8;
+          gyriIntensity = 0.42;
+          break;
+        case 'parietal':
+          primaryFold = Math.sin(x * 18) * Math.cos(z * 22);
+          secondaryFold = Math.sin(y * 15) * Math.cos(x * 26);
+          tertiaryFold = Math.cos(z * 20) * Math.sin(y * 24) * 0.6;
+          gyriIntensity = 0.48;
+          break;
+        case 'occipital':
+          primaryFold = Math.sin(z * 35) * Math.cos(x * 25);
+          secondaryFold = Math.sin(y * 30) * Math.cos(z * 18);
+          tertiaryFold = Math.sin(x * 40) * 0.5;
+          gyriIntensity = 0.55;
+          break;
+        default:
+          primaryFold = Math.sin(x * 15) * Math.cos(y * 12);
+          secondaryFold = Math.sin(z * 18) * 0.7;
+          tertiaryFold = Math.cos(x * 22) * 0.5;
+      }
+      
+      const majorGyri = primaryFold * gyriIntensity * 0.5;
+      const minorGyri = secondaryFold * gyriIntensity * 0.3;
+      const microGyri = tertiaryFold * gyriIntensity * 0.2;
+      const totalFold = (majorGyri + minorGyri + microGyri) * 0.12;
+      
+      const length = Math.sqrt(x*x + y*y + z*z);
+      const factor = length > 0 ? (1 + totalFold) / length : 1;
+      
+      vertices[i] = x * factor * width;
+      vertices[i + 1] = y * factor * height;
+      vertices[i + 2] = z * factor * depth;
+    }
+    
+    geometry.attributes.position.needsUpdate = true;
+    geometry.computeVertexNormals();
+    return geometry;
+  };
+
+  // Create enhanced internal neuron network
+  const createEnhancedNeuronNetwork = (regionPos, regionSize, neuronCount, color) => {
+    const neuronGroup = new THREE.Group();
+    const neurons = [];
+    
+    for (let i = 0; i < neuronCount; i++) {
+      const geometry = new THREE.SphereGeometry(0.025, 12, 12);
+      const material = new THREE.MeshPhysicalMaterial({
+        color: color,
+        transparent: true,
+        opacity: 0.7,
+        metalness: 0.2,
+        roughness: 0.8,
+        emissive: color,
+        emissiveIntensity: 0
+      });
+      
+      const neuron = new THREE.Mesh(geometry, material);
+      
+      // More realistic neuron positioning
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI;
+      const r = Math.random() * 0.8 + 0.2;
+      
+      neuron.position.set(
+        regionPos[0] + Math.sin(phi) * Math.cos(theta) * regionSize[0] * r,
+        regionPos[1] + Math.cos(phi) * regionSize[1] * r,
+        regionPos[2] + Math.sin(phi) * Math.sin(theta) * regionSize[2] * r
+      );
+      
+      neuron.userData = {
+        baseOpacity: 0.7,
+        baseColor: color,
+        firingRate: 0,
+        lastFired: 0,
+        connections: [],
+        neuronId: i,
+        excitability: 0.5 + Math.random() * 0.5,
+        refractoryPeriod: 50 + Math.random() * 100
+      };
+      
+      neurons.push(neuron);
+      neuronGroup.add(neuron);
+    }
+    
+    // Create enhanced synaptic networks
+    neurons.forEach((neuron, i) => {
+      const connections = Math.floor(Math.random() * 10) + 6; // 6-16 connections per neuron
+      
+      for (let j = 0; j < connections; j++) {
+        const targetIndex = Math.floor(Math.random() * neurons.length);
+        if (targetIndex !== i) {
+          const target = neurons[targetIndex];
+          const distance = neuron.position.distanceTo(target.position);
+          
+          if (distance < 1.0) {
+            const connectionGeometry = new THREE.BufferGeometry().setFromPoints([
+              neuron.position.clone(),
+              target.position.clone()
+            ]);
+            const connectionMaterial = new THREE.LineBasicMaterial({
+              color: color,
+              transparent: true,
+              opacity: 0.12,
+              linewidth: 1
+            });
+            const connection = new THREE.Line(connectionGeometry, connectionMaterial);
+            connection.userData = { 
+              source: i, 
+              target: targetIndex, 
+              baseOpacity: 0.12,
+              active: false,
+              strength: 0.3 + Math.random() * 0.7,
+              synapticDelay: 20 + Math.random() * 80
+            };
+            neuronGroup.add(connection);
+            
+            neuron.userData.connections.push({
+              line: connection,
+              target: target,
+              strength: connection.userData.strength,
+              delay: connection.userData.synapticDelay
+            });
+          }
+        }
+      }
+    });
+    
+    neuronGroup.userData = { 
+      neurons: neurons,
+      regionColor: color,
+      firingLevel: 0,
+      lastActivation: 0,
+      regionName: null // Will be set when added to scene
+    };
+    
+    return neuronGroup;
+  };
+
+  // Enhanced fiber bundle creation
+  const createEnhancedFiberBundle = (fromPos, toPos, bundle) => {
+    const bundleGroup = new THREE.Group();
+    const { fiberCount, color, bundleWidth, signalSpeed } = bundle;
+    
+    for (let i = 0; i < fiberCount; i++) {
+      const offset = (i / (fiberCount - 1) - 0.5) * bundleWidth * 2;
+      const perpVector = new THREE.Vector3(0, 1, 0);
+      const direction = new THREE.Vector3(...toPos).sub(new THREE.Vector3(...fromPos)).normalize();
+      const offsetVector = perpVector.cross(direction).normalize().multiplyScalar(offset);
+      
+      const start = new THREE.Vector3(...fromPos).add(offsetVector);
+      const end = new THREE.Vector3(...toPos).add(offsetVector);
+      
+      // More realistic curved trajectory
+      const distance = start.distanceTo(end);
+      const midPoint1 = start.clone().lerp(end, 0.25).add(
+        new THREE.Vector3(
+          (Math.random() - 0.5) * 0.4,
+          Math.abs(start.y - end.y) * 0.4 + distance * 0.1,
+          (Math.random() - 0.5) * 0.4
+        )
+      );
+      const midPoint2 = start.clone().lerp(end, 0.75).add(
+        new THREE.Vector3(
+          (Math.random() - 0.5) * 0.3,
+          Math.abs(start.y - end.y) * 0.3 + distance * 0.08,
+          (Math.random() - 0.5) * 0.3
+        )
+      );
+      
+      const curve = new THREE.CubicBezierCurve3(start, midPoint1, midPoint2, end);
+      const points = curve.getPoints(60);
+      const geometry = new THREE.BufferGeometry().setFromPoints(points);
+      
+      const material = new THREE.LineBasicMaterial({
+        color: color,
+        transparent: true,
+        opacity: 0.5,
+        linewidth: 3
+      });
+      
+      const fiber = new THREE.Line(geometry, material);
+      fiber.userData = {
+        curve: curve,
+        fiberIndex: i,
+        baseOpacity: 0.5,
+        signals: [],
+        bundle: bundle.name,
+        signalSpeed: signalSpeed,
+        myelinThickness: 0.8 + Math.random() * 0.4 // Affects signal speed
+      };
+      
+      bundleGroup.add(fiber);
+    }
+    
+    bundleGroup.userData = {
+      bundleName: bundle.name,
+      fromRegion: bundle.from,
+      toRegion: bundle.to,
+      function: bundle.function,
+      signalSpeed: signalSpeed,
+      preferredFreq: bundle.preferredFreq || 10.0
+    };
+    
+    return bundleGroup;
+  };
+
+  // Panel handlers (same as before)
+  const handleMouseDown = (e) => {
+    if (e.target.closest('.resize-handle')) {
+      setIsResizing(true);
+    } else if (e.target.closest('.panel-header')) {
+      setIsDragging(true);
+    }
+    setDragStart({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleMouseMove = (e) => {
+    if (isDragging) {
+      const deltaX = e.clientX - dragStart.x;
+      const deltaY = e.clientY - dragStart.y;
+      setPanelPosition(prev => ({
+        x: Math.max(0, Math.min(window.innerWidth - panelSize.width, prev.x + deltaX)),
+        y: Math.max(0, Math.min(window.innerHeight - 40, prev.y + deltaY))
+      }));
+      setDragStart({ x: e.clientX, y: e.clientY });
+    } else if (isResizing) {
+      const deltaX = e.clientX - dragStart.x;
+      const deltaY = e.clientY - dragStart.y;
+      setPanelSize(prev => ({
+        width: Math.max(550, Math.min(1000, prev.width + deltaX)),
+        height: Math.max(550, Math.min(1300, prev.height + deltaY))
+      }));
+      setDragStart({ x: e.clientX, y: e.clientY });
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+    setIsResizing(false);
+  };
+
+  useEffect(() => {
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, isResizing, dragStart]);
+
+  const updateCameraPosition = () => {
+    if (!cameraRef.current) return;
+    
+    const { radius, theta, phi } = cameraControls;
+    const x = radius * Math.sin(phi) * Math.cos(theta);
+    const y = radius * Math.cos(phi);
+    const z = radius * Math.sin(phi) * Math.sin(theta);
+    
+    cameraRef.current.position.set(x, y, z);
+    cameraRef.current.lookAt(0, 0, 0);
+  };
+
+  useEffect(() => {
+    updateCameraPosition();
+  }, [cameraControls]);
+
+  // Enhanced 3D scene initialization
+  useEffect(() => {
+    if (!mountRef.current) return;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a15);
+    scene.fog = new THREE.Fog(0x0a0a15, 12, 45);
+    sceneRef.current = scene;
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+    cameraRef.current = camera;
+    updateCameraPosition();
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(mountRef.current.clientWidth, mountRef.current.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    renderer.physicallyCorrectLights = true;
+    mountRef.current.appendChild(renderer.domElement);
+    rendererRef.current = renderer;
+
+    // Create enhanced groups
+    const brainGroup = new THREE.Group();
+    brainGroupRef.current = brainGroup;
+    scene.add(brainGroup);
+
+    const pathwaysGroup = new THREE.Group();
+    pathwaysGroupRef.current = pathwaysGroup;
+    scene.add(pathwaysGroup);
+
+    const activationGroup = new THREE.Group();
+    activationGroupRef.current = activationGroup;
+    scene.add(activationGroup);
+
+    const neuronGroup = new THREE.Group();
+    neuronGroupRef.current = neuronGroup;
+    scene.add(neuronGroup);
+
+    const fiberBundleGroup = new THREE.Group();
+    fiberBundleGroupRef.current = fiberBundleGroup;
+    scene.add(fiberBundleGroup);
+
+    const oscillationGroup = new THREE.Group();
+    oscillationGroupRef.current = oscillationGroup;
+    scene.add(oscillationGroup);
+
+    // Build enhanced brain regions
+    Object.entries(brainRegions).forEach(([name, config]) => {
+      let geometry;
+      
+      if (config.gyriPattern) {
+        geometry = createCorticalGeometry(config.size, config.gyriPattern);
+      } else if (name.includes('hippocampus')) {
+        geometry = new THREE.CylinderGeometry(0.4, 0.5, 1.2, 20, 12);
+        geometry.rotateZ(Math.PI / 2);
+      } else if (name.includes('amygdala')) {
+        geometry = new THREE.SphereGeometry(0.6, 20, 16);
+      } else {
+        geometry = new THREE.SphereGeometry(1, 40, 40);
+      }
+      
+      geometry.scale(config.size[0], config.size[1], config.size[2]);
+      
+      const material = new THREE.MeshPhysicalMaterial({
+        color: config.color,
+        transparent: true,
+        opacity: 0.55,
+        metalness: 0.1,
+        roughness: 0.6,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.2,
+        transmission: 0.15,
+        side: THREE.DoubleSide
+      });
+      
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(...config.pos);
+      mesh.userData = { 
+        name, 
+        baseOpacity: 0.55, 
+        baseColor: config.color,
+        function: config.function,
+        transformerLayers: config.transformerLayers,
+        attentionHeads: config.attentionHeads,
+        languageRole: config.languageRole,
+        oscillationFreq: config.oscillationFreq
+      };
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      brainGroup.add(mesh);
+
+      // Create enhanced internal neurons
+      if (showNeuronFiring && config.neuronCount) {
+        const neurons = createEnhancedNeuronNetwork(config.pos, config.size, config.neuronCount, config.color);
+        neurons.userData.regionName = name;
+        neuronGroup.add(neurons);
+      }
+
+      // Enhanced wireframe with better visibility
+      if (config.gyriPattern) {
+        const edges = new THREE.EdgesGeometry(geometry, 10);
+        const lineMaterial = new THREE.LineBasicMaterial({
+          color: config.color,
+          transparent: true,
+          opacity: 0.3
+        });
+        const wireframeMesh = new THREE.LineSegments(edges, lineMaterial);
+        wireframeMesh.position.copy(mesh.position);
+        wireframeMesh.userData = { name: `${name}_wire`, baseOpacity: 0.3 };
+        brainGroup.add(wireframeMesh);
+      }
+    });
+
+    // Create enhanced fiber bundles
+    if (showFiberBundles) {
+      Object.entries(fiberBundles).forEach(([bundleName, bundle]) => {
+        const fromPos = brainRegions[bundle.from]?.pos;
+        const toPos = brainRegions[bundle.to]?.pos;
+        
+        if (fromPos && toPos) {
+          const fiberBundle = createEnhancedFiberBundle(fromPos, toPos, bundle);
+          fiberBundleGroup.add(fiberBundle);
+        }
+      });
+    }
+
+    // Premium lighting setup for neural visualization
+    const ambientLight = new THREE.AmbientLight(0x404088, 0.25);
+    scene.add(ambientLight);
+
+    const directionalLight1 = new THREE.DirectionalLight(0xffffff, 1.2);
+    directionalLight1.position.set(15, 12, 10);
+    directionalLight1.castShadow = true;
+    directionalLight1.shadow.mapSize.width = 4096;
+    directionalLight1.shadow.mapSize.height = 4096;
+    scene.add(directionalLight1);
+
+    const directionalLight2 = new THREE.DirectionalLight(0x4488ff, 0.6);
+    directionalLight2.position.set(-12, 10, -10);
+    scene.add(directionalLight2);
+
+    const directionalLight3 = new THREE.DirectionalLight(0xff8844, 0.4);
+    directionalLight3.position.set(8, -8, 12);
+    scene.add(directionalLight3);
+
+    const rimLight = new THREE.DirectionalLight(0x88ffff, 0.7);
+    rimLight.position.set(0, 0, -20);
+    scene.add(rimLight);
+
+    // Specialized neuron lighting
+    const neuronLight1 = new THREE.PointLight(0xffffff, 1.0, 25);
+    neuronLight1.position.set(0, 3, 8);
+    scene.add(neuronLight1);
+
+    const neuronLight2 = new THREE.PointLight(0x88ffcc, 0.8, 20);
+    neuronLight2.position.set(-8, 2, -5);
+    scene.add(neuronLight2);
+
+    // Mouse controls
+    let isMouseDown = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+
+    const handleMouseDownCanvas = (event) => {
+      if (!isDragging && !isResizing) {
+        isMouseDown = true;
+        lastMouseX = event.clientX;
+        lastMouseY = event.clientY;
+        setCameraControls(prev => ({ ...prev, autoRotate: false }));
+      }
+    };
+
+    const handleMouseMoveCanvas = (event) => {
+      if (isMouseDown && !isDragging && !isResizing) {
+        const deltaX = event.clientX - lastMouseX;
+        const deltaY = event.clientY - lastMouseY;
+        
+        setCameraControls(prev => ({
+          ...prev,
+          theta: prev.theta + deltaX * 0.008,
+          phi: Math.max(0.1, Math.min(Math.PI - 0.1, prev.phi + deltaY * 0.008))
+        }));
+        
+        lastMouseX = event.clientX;
+        lastMouseY = event.clientY;
+      }
+    };
+
+    const handleMouseUpCanvas = () => {
+      isMouseDown = false;
+    };
+
+    const handleWheel = (event) => {
+      event.preventDefault();
+      setCameraControls(prev => ({
+        ...prev,
+        radius: Math.max(10, Math.min(35, prev.radius + event.deltaY * 0.025))
+      }));
+    };
+
+    mountRef.current.addEventListener('mousedown', handleMouseDownCanvas);
+    window.addEventListener('mousemove', handleMouseMoveCanvas);
+    window.addEventListener('mouseup', handleMouseUpCanvas);
+    mountRef.current.addEventListener('wheel', handleWheel);
+
+    // Ultra-enhanced animation loop
+    const animate = () => {
+      animationRef.current = requestAnimationFrame(animate);
+      const currentTime = Date.now();
+      
+      if (cameraControls.autoRotate) {
+        setCameraControls(prev => ({
+          ...prev,
+          theta: prev.theta + prev.rotationSpeed * analysisOptions.animationSpeed
+        }));
+      }
+      
+      // Animate enhanced fiber bundle signals
+      if (fiberBundleGroupRef.current && showFiberBundles) {
+        fiberBundleGroupRef.current.children.forEach(bundleGroup => {
+          const signalsToRemove = [];
+          
+          bundleGroup.children.forEach((child, index) => {
+            if (child.userData.startTime) { // This is a signal
+              const elapsed = currentTime - child.userData.startTime;
+              const progress = elapsed / child.userData.lifespan;
+              
+              if (progress > 1) {
+                signalsToRemove.push(index);
+              } else {
+                if (child.userData.curve) {
+                  const point = child.userData.curve.getPoint(progress);
+                  child.position.copy(point);
+                  
+                  // Enhanced signal animation with oscillation
+                  const oscillation = Math.sin(elapsed * child.userData.frequency * 0.01 + child.userData.oscillationPhase);
+                  const fadeProgress = Math.sin(progress * Math.PI);
+                  const pulseFactor = 0.8 + Math.abs(oscillation) * 0.4;
+                  
+                  child.material.opacity = child.userData.intensity * fadeProgress * 0.9;
+                  child.material.emissiveIntensity = child.userData.intensity * fadeProgress * 0.6;
+                  child.scale.setScalar(pulseFactor);
+                }
+              }
+            }
+          });
+          
+          signalsToRemove.reverse().forEach(index => {
+            const signal = bundleGroup.children[index];
+            signal.material.dispose();
+            signal.geometry.dispose();
+            bundleGroup.remove(signal);
+          });
+        });
+      }
+      
+      // Animate neural oscillations
+      if (oscillationGroupRef.current && showOscillations) {
+        const oscillationsToRemove = [];
+        
+        oscillationGroupRef.current.children.forEach((oscillation, index) => {
+          const elapsed = currentTime - oscillation.userData.startTime;
+          const progress = elapsed / oscillation.userData.lifespan;
+          
+          if (progress > 1) {
+            oscillationsToRemove.push(index);
+          } else {
+            const frequency = oscillation.userData.frequency;
+            const phase = elapsed * frequency * 0.01;
+            const amplitude = oscillation.userData.amplitude * (1 - progress);
+            
+            const scale = 1 + Math.sin(phase) * amplitude * 0.5;
+            const opacity = amplitude * Math.sin(progress * Math.PI) * 0.6;
+            
+            oscillation.scale.setScalar(scale);
+            oscillation.material.opacity = opacity;
+            oscillation.rotation.z = phase * 0.5;
+          }
+        });
+        
+        oscillationsToRemove.reverse().forEach(index => {
+          const oscillation = oscillationGroupRef.current.children[index];
+          oscillation.material.dispose();
+          oscillation.geometry.dispose();
+          oscillationGroupRef.current.remove(oscillation);
+        });
+      }
+      
+      // Enhanced neuron decay with realistic timing
+      if (neuronGroupRef.current && showNeuronFiring) {
+        neuronGroupRef.current.children.forEach(regionGroup => {
+          if (regionGroup.userData.neurons) {
+            regionGroup.userData.neurons.forEach(neuron => {
+              const timeSinceFiring = currentTime - neuron.userData.lastFired;
+              const refractoryPeriod = neuron.userData.refractoryPeriod;
+              
+              if (timeSinceFiring > refractoryPeriod && neuron.userData.firingRate > 0) {
+                const decayRate = 0.96 * analysisOptions.animationSpeed;
+                neuron.userData.firingRate *= decayRate;
+                
+                if (neuron.userData.firingRate < 0.05) {
+                  neuron.material.opacity = neuron.userData.baseOpacity;
+                  neuron.material.emissiveIntensity = 0;
+                  neuron.scale.setScalar(1);
+                  neuron.userData.firingRate = 0;
+                } else {
+                  const pulsePhase = currentTime * 0.01 + neuron.userData.neuronId;
+                  const pulse = Math.sin(pulsePhase) * 0.1 + 1;
+                  
+                  neuron.material.opacity = neuron.userData.baseOpacity + neuron.userData.firingRate * 0.6;
+                  neuron.material.emissiveIntensity = neuron.userData.firingRate * 0.7;
+                  neuron.scale.setScalar((1 + neuron.userData.firingRate * 1.2) * pulse);
+                }
+              }
+              
+              // Enhanced synaptic decay
+              neuron.userData.connections.forEach(conn => {
+                if (conn.line.userData.active) {
+                  conn.line.material.opacity *= 0.94;
+                  conn.line.material.emissiveIntensity *= 0.93;
+                  if (conn.line.material.opacity <= conn.line.userData.baseOpacity * 1.05) {
+                    conn.line.userData.active = false;
+                    conn.line.material.opacity = conn.line.userData.baseOpacity;
+                    conn.line.material.emissiveIntensity = 0;
+                  }
+                }
+              });
+            });
+          }
+        });
+      }
+      
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    const handleResize = () => {
+      if (mountRef.current) {
+        camera.aspect = mountRef.current.clientWidth / mountRef.current.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(mountRef.current.clientWidth, mountRef.current.clientHeight);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+      window.removeEventListener('mousemove', handleMouseMoveCanvas);
+      window.removeEventListener('mouseup', handleMouseUpCanvas);
+      window.removeEventListener('resize', handleResize);
+      if (mountRef.current) {
+        mountRef.current.removeEventListener('mousedown', handleMouseDownCanvas);
+        mountRef.current.removeEventListener('wheel', handleWheel);
+        if (renderer.domElement) {
+          mountRef.current.removeChild(renderer.domElement);
+        }
+      }
+      renderer.dispose();
+    };
+  }, [showNeuronFiring, showFiberBundles, showOscillations, analysisOptions.animationSpeed, cameraControls.autoRotate, cameraControls.rotationSpeed]);
+
+  // Enhanced model loading
+  const loadEnhancedTransformerModel = async () => {
+    setIsLoadingModel(true);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 2500));
+      setModelLoaded(true);
+    } catch (error) {
+      console.error("Failed to load model:", error);
+    } finally {
+      setIsLoadingModel(false);
+    }
+  };
+
+  // Ultra-enhanced text processing
+  const processTextWithAdvancedAnalysis = async () => {
+    if (!modelLoaded) {
+      alert("Please load the transformer model first!");
+      return;
+    }
+
+    setIsProcessing(true);
+    setActivationHistory([]);
+    setAnalysisResults({
+      totalActivations: 0,
+      peakIntensity: 0,
+      dominantRegions: [],
+      processingTime: Date.now(),
+      attentionScores: [],
+      layerContributions: {},
+      headActivations: {},
+      semanticComplexity: 0
+    });
+    
+    try {
+      const startTime = Date.now();
+      const data = await simulateEnhancedTransformerForwardPass(inputText, analysisOptions);
+      setTransformerData(data);
+      
+      const tokens = data.tokens;
+      let totalActivations = 0;
+      let peakIntensity = 0;
+      const regionActivations = {};
+      
+      for (let i = 0; i < tokens.length; i++) {
+        setCurrentToken(i);
+        
+        const wordAnalysis = data.wordAnalysis[i];
+        const cascadingIntensity = analysisOptions.visualizationMode === 'cascading';
+        
+        // Execute enhanced cascading activation
+        for (const cascade of wordAnalysis.processingCascade) {
+          const delay = cascade.delay * (1 / analysisOptions.animationSpeed);
+          const intensity = cascade.intensity * (analysisOptions.detailedMetrics ? 1.2 : 1.0);
+          
+          triggerEnhancedNeuralFiring(
+            cascade.region, 
+            intensity, 
+            delay, 
+            analysisOptions.neuralOscillations
+          );
+          
+          totalActivations += intensity;
+          peakIntensity = Math.max(peakIntensity, intensity);
+          regionActivations[cascade.region] = (regionActivations[cascade.region] || 0) + intensity;
+        }
+        
+        const patterns = wordAnalysis.processingCascade.map(c => ({
+          region: c.region,
+          intensity: c.intensity,
+          role: c.role,
+          delay: c.delay,
+          source: 'enhanced_analysis'
+        }));
+        
+        setAttentionData(patterns);
+        
+        setActivationHistory(prev => [...prev, {
+          tokenIndex: i,
+          word: tokens[i].token,
+          timestamp: Date.now(),
+          patterns: patterns,
+          analysis: wordAnalysis,
+          transformerMetrics: wordAnalysis.transformerSpecific
+        }]);
+        
+        // Dynamic wait time based on animation speed and visualization mode
+        const waitTime = analysisOptions.visualizationMode === 'realtime' ? 500 : 
+                        analysisOptions.visualizationMode === 'synchronized' ? 1000 :
+                        2000 / analysisOptions.animationSpeed;
+        
+        await new Promise(resolve => setTimeout(resolve, waitTime));
+      }
+      
+      // Calculate final results
+      const processingTime = Date.now() - startTime;
+      const dominantRegions = Object.entries(regionActivations)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([region, activation]) => ({ region, activation }));
+      
+      setAnalysisResults({
+        totalActivations,
+        peakIntensity,
+        dominantRegions,
+        processingTime,
+        attentionScores: tokens.map(t => t.analysis.transformerSpecific.attentionScore),
+        layerContributions: data.processingStats.layerContributions || {},
+        headActivations: data.processingStats.headActivations || {},
+        semanticComplexity: data.processingStats.semanticComplexity
+      });
+      
+    } catch (error) {
+      console.error("Error in advanced processing:", error);
+    } finally {
+      setIsProcessing(false);
+      setCurrentToken(0);
+    }
+  };
+
+  const resetCamera = () => {
+    setCameraControls({
+      radius: 16,
+      theta: 0,
+      phi: Math.PI / 2,
+      autoRotate: true,
+      rotationSpeed: 0.003
+    });
+  };
+
+  const toggleAutoRotate = () => {
+    setCameraControls(prev => ({ ...prev, autoRotate: !prev.autoRotate }));
+  };
+
+  const toggleNeuronFiring = () => {
+    setShowNeuronFiring(!showNeuronFiring);
+  };
+
+  const toggleFiberBundles = () => {
+    setShowFiberBundles(!showFiberBundles);
+    if (fiberBundleGroupRef.current) {
+      fiberBundleGroupRef.current.visible = !showFiberBundles;
+    }
+  };
+
+  const toggleOscillations = () => {
+    setShowOscillations(!showOscillations);
+    if (oscillationGroupRef.current) {
+      oscillationGroupRef.current.visible = !showOscillations;
+    }
+  };
+
+  const togglePathways = () => {
+    setShowPathways(!showPathways);
+    if (pathwaysGroupRef.current) {
+      pathwaysGroupRef.current.visible = !showPathways;
+    }
+  };
+
+  return (
+    <div style={{ width: '100%', height: '100vh', background: 'radial-gradient(ellipse at center, #1a1a2e 0%, #0f0f1a 70%, #000000 100%)', color: '#fff', overflow: 'hidden' }}>
+      {/* Ultra-enhanced control panel */}
+      <div 
+        ref={panelRef}
+        style={{ 
+          position: 'absolute', 
+          left: panelPosition.x, 
+          top: panelPosition.y,
+          width: panelSize.width,
+          height: panelCollapsed ? 40 : panelSize.height,
+          background: 'linear-gradient(135deg, rgba(0,0,0,0.98) 0%, rgba(20,20,80,0.99) 100%)',
+          backdropFilter: 'blur(60px)',
+          border: '1px solid rgba(255,255,255,0.3)',
+          borderRadius: 18,
+          zIndex: 1000,
+          boxShadow: '0 40px 80px rgba(0,0,0,0.9), inset 0 2px 0 rgba(255,255,255,0.2)',
+          overflow: 'hidden',
+          transition: 'height 0.3s ease'
+        }}
+      >
+        <div 
+          className="panel-header"
+          style={{
+            padding: '14px 22px',
+            background: 'linear-gradient(90deg, rgba(0,255,136,0.45) 0%, rgba(255,34,102,0.4) 20%, rgba(68,136,255,0.35) 40%, rgba(255,170,0,0.3) 60%, rgba(136,68,255,0.35) 80%, rgba(102,255,204,0.3) 100%)',
+            cursor: isDragging ? 'grabbing' : 'grab',
+            borderBottom: panelCollapsed ? 'none' : '1px solid rgba(255,255,255,0.25)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}
+          onMouseDown={handleMouseDown}
+        >
+          <h2 style={{ margin: 0, color: '#00ff88', fontSize: '19px', fontWeight: 700 }}>🧠 Neural Observatory - Advanced Analysis Suite</h2>
+          <button
+            onClick={() => setPanelCollapsed(!panelCollapsed)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#fff',
+              cursor: 'pointer',
+              fontSize: '18px'
+            }}
+          >
+            {panelCollapsed ? '▲' : '▼'}
+          </button>
+        </div>
+        
+        {!panelCollapsed && (
+          <div style={{ padding: '22px', height: 'calc(100% - 72px)', overflow: 'auto' }}>
+            <p style={{ fontSize: '13px', color: '#aaa', margin: '0 0 22px 0', lineHeight: 1.5 }}>
+              Professional-grade transformer analysis with enhanced neural animations, oscillations, and comprehensive metrics
+            </p>
+            
+            {/* Model Selection */}
+            <div style={{ marginBottom: 20, padding: '14px', background: 'rgba(0,0,0,0.5)', borderRadius: 10, border: `1px solid ${modelLoaded ? 'rgba(0,255,136,0.4)' : 'rgba(255,136,0,0.4)'}` }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <span style={{ fontSize: '15px', fontWeight: 'bold' }}>Transformer Model:</span>
+                <span style={{ 
+                  fontSize: '12px', 
+                  color: modelLoaded ? '#00ff88' : '#ff8800',
+                  background: modelLoaded ? 'rgba(0,255,136,0.2)' : 'rgba(255,136,0,0.2)',
+                  padding: '5px 10px',
+                  borderRadius: 5
+                }}>
+                  {modelLoaded ? '🧠 ADVANCED MODEL LOADED' : '⚠️ SELECT & LOAD MODEL'}
+                </span>
+              </div>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: 12 }}>
+                {Object.entries(modelOptions).map(([key, model]) => (
+                  <button
+                    key={key}
+                    onClick={() => setAnalysisOptions(prev => ({ ...prev, modelType: key }))}
+                    disabled={isProcessing}
+                    style={{
+                      background: analysisOptions.modelType === key 
+                        ? 'linear-gradient(45deg, #00ff88, #00cc70)' 
+                        : 'linear-gradient(45deg, #333, #555)',
+                      color: analysisOptions.modelType === key ? '#000' : '#fff',
+                      border: 'none',
+                      padding: '8px 12px',
+                      borderRadius: 6,
+                      cursor: isProcessing ? 'not-allowed' : 'pointer',
+                      fontSize: '11px',
+                      fontWeight: 'bold'
+                    }}
+                  >
+                    {model.name}
+                  </button>
+                ))}
+              </div>
+              
+              {!modelLoaded && (
+                <button
+                  onClick={loadEnhancedTransformerModel}
+                  disabled={isLoadingModel}
+                  style={{
+                    background: isLoadingModel ? 'rgba(100,100,100,0.5)' : 'linear-gradient(45deg, #ff8800, #cc6600)',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '12px 18px',
+                    borderRadius: 8,
+                    cursor: isLoadingModel ? 'not-allowed' : 'pointer',
+                    fontSize: '14px',
+                    width: '100%',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {isLoadingModel ? '🧠 Loading Advanced Model...' : `📥 Load ${modelOptions[analysisOptions.modelType].name} Model`}
+                </button>
+              )}
+              
+              {modelLoaded && (
+                <div style={{ fontSize: '12px', color: '#aaa' }}>
+                  Model: {modelOptions[analysisOptions.modelType].name} • 
+                  {modelOptions[analysisOptions.modelType].layers} layers • 
+                  {modelOptions[analysisOptions.modelType].heads} heads • 
+                  Enhanced animations active
+                </div>
+              )}
+            </div>
+            
+            {/* Analysis Options */}
+            <div style={{ marginBottom: 20 }}>
+              <label style={{ display: 'block', marginBottom: 10, fontSize: '15px', fontWeight: 'bold', color: '#fff' }}>Analysis Configuration:</label>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: 15 }}>
+                <div>
+                  <label style={{ fontSize: '12px', color: '#ccc', marginBottom: 4, display: 'block' }}>Analysis Mode:</label>
+                  <select
+                    value={analysisOptions.analysisMode}
+                    onChange={(e) => setAnalysisOptions(prev => ({ ...prev, analysisMode: e.target.value }))}
+                    style={{
+                      width: '100%',
+                      background: '#1a1a1a',
+                      color: '#fff',
+                      border: '1px solid #444',
+                      borderRadius: 6,
+                      padding: '8px',
+                      fontSize: '12px'
+                    }}
+                  >
+                    {Object.entries(analysisOptions_list).map(([key, value]) => (
+                      <option key={key} value={key}>{value}</option>
+                    ))}
+                  </select>
+                </div>
+                
+                <div>
+                  <label style={{ fontSize: '12px', color: '#ccc', marginBottom: 4, display: 'block' }}>Visualization:</label>
+                  <select
+                    value={analysisOptions.visualizationMode}
+                    onChange={(e) => setAnalysisOptions(prev => ({ ...prev, visualizationMode: e.target.value }))}
+                    style={{
+                      width: '100%',
+                      background: '#1a1a1a',
+                      color: '#fff',
+                      border: '1px solid #444',
+                      borderRadius: 6,
+                      padding: '8px',
+                      fontSize: '12px'
+                    }}
+                  >
+                    {Object.entries(visualizationModes).map(([key, value]) => (
+                      <option key={key} value={key}>{value}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ fontSize: '12px', color: '#ccc', marginBottom: 4, display: 'block' }}>
+                  Animation Speed: {analysisOptions.animationSpeed.toFixed(1)}x
+                </label>
+                <input
+                  type="range"
+                  min="0.2"
+                  max="3.0"
+                  step="0.1"
+                  value={analysisOptions.animationSpeed}
+                  onChange={(e) => setAnalysisOptions(prev => ({ ...prev, animationSpeed: parseFloat(e.target.value) }))}
+                  style={{
+                    width: '100%',
+                    background: '#333',
+                    height: '6px',
+                    borderRadius: '3px'
+                  }}
+                />
+              </div>
+            </div>
+            
+            {/* Visual Controls */}
+            <div style={{ marginBottom: 15 }}>
+              <label style={{ display: 'block', marginBottom: 10, fontSize: '15px', fontWeight: 'bold', color: '#fff' }}>Visual Controls:</label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: 12 }}>
+                <button
+                  onClick={toggleNeuronFiring}
+                  style={{
+                    background: showNeuronFiring 
+                      ? 'linear-gradient(45deg, #00ff88, #00cc70)' 
+                      : 'linear-gradient(45deg, #666, #444)',
+                    color: showNeuronFiring ? '#000' : '#fff',
+                    border: 'none',
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {showNeuronFiring ? '🔥 Neurons ON' : '🔥 Neurons OFF'}
+                </button>
+                <button
+                  onClick={toggleFiberBundles}
+                  style={{
+                    background: showFiberBundles 
+                      ? 'linear-gradient(45deg, #ff6699, #cc4477)' 
+                      : 'linear-gradient(45deg, #666, #444)',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {showFiberBundles ? '🔗 Fibers ON' : '🔗 Fibers OFF'}
+                </button>
+                <button
+                  onClick={toggleOscillations}
+                  style={{
+                    background: showOscillations 
+                      ? 'linear-gradient(45deg, #9966ff, #7744cc)' 
+                      : 'linear-gradient(45deg, #666, #444)',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {showOscillations ? '🌊 Waves ON' : '🌊 Waves OFF'}
+                </button>
+                <button
+                  onClick={resetCamera}
+                  style={{
+                    background: 'linear-gradient(45deg, #4488ff, #3366cc)',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  🎯 Reset View
+                </button>
+                <button
+                  onClick={toggleAutoRotate}
+                  style={{
+                    background: cameraControls.autoRotate 
+                      ? 'linear-gradient(45deg, #ff8844, #cc6622)' 
+                      : 'linear-gradient(45deg, #666, #444)',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {cameraControls.autoRotate ? '⏸️ Stop Spin' : '▶️ Auto Spin'}
+                </button>
+                <button
+                  onClick={() => setRealTimeMode(!realTimeMode)}
+                  style={{
+                    background: realTimeMode 
+                      ? 'linear-gradient(45deg, #ff4466, #cc2244)' 
+                      : 'linear-gradient(45deg, #666, #444)',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {realTimeMode ? '⚡ Real-Time' : '⚡ Batch Mode'}
+                </button>
+              </div>
+            </div>
+            
+            {/* Advanced Options */}
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                <label style={{ fontSize: '12px', color: '#ccc', display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={analysisOptions.neuralOscillations}
+                    onChange={(e) => setAnalysisOptions(prev => ({ ...prev, neuralOscillations: e.target.checked }))}
+                    style={{ marginRight: 6 }}
+                  />
+                  Neural Oscillations
+                </label>
+                <label style={{ fontSize: '12px', color: '#ccc', display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={analysisOptions.detailedMetrics}
+                    onChange={(e) => setAnalysisOptions(prev => ({ ...prev, detailedMetrics: e.target.checked }))}
+                    style={{ marginRight: 6 }}
+                  />
+                  Detailed Metrics
+                </label>
+              </div>
+            </div>
+            
+            {/* Text Analysis */}
+            <div style={{ marginBottom: 22 }}>
+              <label style={{ display: 'block', marginBottom: 10, fontSize: '15px', fontWeight: 'bold', color: '#fff' }}>Advanced Language Analysis:</label>
+              <textarea
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                style={{
+                  width: '100%',
+                  height: 90,
+                  background: 'rgba(10,10,10,0.8)',
+                  color: '#fff',
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  borderRadius: 10,
+                  padding: 14,
+                  resize: 'vertical',
+                  fontSize: '14px',
+                  fontFamily: 'monospace',
+                  lineHeight: 1.5
+                }}
+                placeholder="Enter complex text to analyze with enhanced neural animations and transformer metrics..."
+              />
+            </div>
+            
+            <button
+              onClick={processTextWithAdvancedAnalysis}
+              disabled={isProcessing || !modelLoaded}
+              style={{
+                background: isProcessing || !modelLoaded
+                  ? 'linear-gradient(45deg, #555, #666)' 
+                  : 'linear-gradient(45deg, #00ff88, #00cc70)',
+                color: isProcessing || !modelLoaded ? '#ccc' : '#000',
+                border: 'none',
+                padding: '18px 26px',
+                borderRadius: 12,
+                cursor: isProcessing || !modelLoaded ? 'not-allowed' : 'pointer',
+                fontWeight: 'bold',
+                marginBottom: 22,
+                fontSize: '16px',
+                width: '100%',
+                boxShadow: isProcessing || !modelLoaded ? 'none' : '0 8px 30px rgba(0,255,136,0.6)'
+              }}
+            >
+              {isProcessing ? `🧠 Neural Analysis: "${transformerData.tokens[currentToken]?.token || ''}"...` : 
+               !modelLoaded ? '⚠️ Load Advanced Model First' : '🚀 Start Advanced Neural Analysis'}
+            </button>
+            
+            {/* Processing Status */}
+            {isProcessing && transformerData.tokens && (
+              <div style={{ 
+                background: 'rgba(0,255,136,0.18)', 
+                padding: '18px', 
+                borderRadius: 12, 
+                marginBottom: 22,
+                border: '2px solid rgba(0,255,136,0.5)'
+              }}>
+                <div style={{ fontSize: '17px', marginBottom: 14, fontWeight: 'bold' }}>
+                  <span style={{ color: '#00ff88' }}>🔥 Advanced Processing:</span> "{transformerData.tokens[currentToken]?.token || ''}"
+                </div>
+                
+                {transformerData.wordAnalysis && transformerData.wordAnalysis[currentToken] && (
+                  <div style={{ marginBottom: 16 }}>
+                    <div style={{ fontSize: '13px', color: '#aaa', marginBottom: 10 }}>
+                      <strong>Model:</strong> <span style={{ color: '#fff' }}>{analysisOptions.modelType.toUpperCase()}</span> • 
+                      <strong>Mode:</strong> <span style={{ color: '#fff' }}>{analysisOptions_list[analysisOptions.analysisMode]}</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#aaa', marginBottom: 10 }}>
+                      <strong>Semantic Category:</strong> <span style={{ color: '#fff', fontWeight: 'bold' }}>
+                        {transformerData.wordAnalysis[currentToken].semanticCategory.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#bbb', marginBottom: 12 }}>
+                      <strong>Attention Score:</strong> <span style={{ color: '#00ff88' }}>
+                        {(transformerData.wordAnalysis[currentToken].transformerSpecific?.attentionScore * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#aaa' }}>
+                      <strong>Neural Cascade:</strong> {transformerData.wordAnalysis[currentToken].processingCascade.slice(0, 4).map(c => 
+                        c.region.replace(/([A-Z])/g, ' $1').toLowerCase()
+                      ).join(' → ')}...
+                    </div>
+                  </div>
+                )}
+                
+                <div style={{ fontSize: '12px', color: '#aaa', marginBottom: 14 }}>
+                  Progress: {currentToken + 1} / {transformerData.tokens.length} words • 
+                  Speed: {analysisOptions.animationSpeed}x • 
+                  Mode: {visualizationModes[analysisOptions.visualizationMode]}
+                </div>
+                
+                <div style={{
+                  background: 'rgba(0,0,0,0.6)',
+                  height: 12,
+                  borderRadius: 6,
+                  overflow: 'hidden'
+                }}>
+                  <div style={{
+                    background: 'linear-gradient(90deg, #00ff88, #00cc70)',
+                    height: '100%',
+                    width: `${((currentToken + 1) / transformerData.tokens.length) * 100}%`,
+                    transition: 'width 0.5s ease',
+                    borderRadius: 6
+                  }}></div>
+                </div>
+              </div>
+            )}
+            
+            {/* Analysis Results */}
+            {analysisResults.totalActivations > 0 && !isProcessing && (
+              <div style={{ marginBottom: 18 }}>
+                <h3 style={{ margin: '0 0 14px 0', color: '#fff', fontSize: '16px' }}>Analysis Results:</h3>
+                <div style={{ 
+                  background: 'rgba(0,0,0,0.4)', 
+                  padding: '16px', 
+                  borderRadius: 8,
+                  fontSize: '12px',
+                  border: '1px solid rgba(255,255,255,0.15)'
+                }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: 12 }}>
+                    <div><strong>Total Activations:</strong> {analysisResults.totalActivations.toFixed(1)}</div>
+                    <div><strong>Peak Intensity:</strong> {analysisResults.peakIntensity.toFixed(2)}</div>
+                    <div><strong>Processing Time:</strong> {((Date.now() - analysisResults.processingTime) / 1000).toFixed(1)}s</div>
+                    <div><strong>Semantic Complexity:</strong> {(analysisResults.semanticComplexity * 100).toFixed(0)}%</div>
+                  </div>
+                  
+                  <div style={{ marginTop: 12 }}>
+                    <strong>Top Active Regions:</strong>
+                    <div style={{ fontSize: '11px', marginTop: 6 }}>
+                      {analysisResults.dominantRegions.slice(0, 3).map((region, i) => (
+                        <div key={i} style={{ color: '#aaa' }}>
+                          {i + 1}. {region.region.replace(/([A-Z])/g, ' $1')} ({region.activation.toFixed(1)})
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            {/* Neural Architecture Info */}
+            <div style={{ fontSize: '11px', lineHeight: 1.4 }}>
+              <h3 style={{ margin: '0 0 14px 0', color: '#fff', fontSize: '16px' }}>Enhanced Neural Architecture:</h3>
+              <div style={{ display: 'grid', gap: '12px', marginBottom: 16 }}>
+                <div style={{ background: 'rgba(0,255,136,0.12)', padding: '12px 14px', borderRadius: 8, border: '1px solid rgba(0,255,136,0.3)' }}>
+                  <strong style={{ color: '#00ff88' }}>Advanced Neural Networks:</strong> {Object.values(brainRegions).reduce((sum, r) => sum + r.neuronCount, 0)} neurons with enhanced synaptic dynamics
+                </div>
+                <div style={{ background: 'rgba(255,102,153,0.12)', padding: '12px 14px', borderRadius: 8, border: '1px solid rgba(255,102,153,0.3)' }}>
+                  <strong style={{ color: '#ff6699' }}>Fiber Bundle System:</strong> {Object.keys(fiberBundles).length} white matter tracts with coordinated signal propagation
+                </div>
+                <div style={{ background: 'rgba(153,102,255,0.12)', padding: '12px 14px', borderRadius: 8, border: '1px solid rgba(153,102,255,0.3)' }}>
+                  <strong style={{ color: '#9966ff' }}>Neural Oscillations:</strong> Region-specific frequency patterns from 3-40 Hz (Delta to Gamma waves)
+                </div>
+                <div style={{ background: 'rgba(255,170,0,0.12)', padding: '12px 14px', borderRadius: 8, border: '1px solid rgba(255,170,0,0.3)' }}>
+                  <strong style={{ color: '#ffaa00' }}>Transformer Integration:</strong> {Object.keys(modelOptions).length} model types with layer-specific brain mapping
+                </div>
+              </div>
+              
+              <div style={{ fontSize: '10px', color: '#aaa', lineHeight: 1.6 }}>
+                <strong>Revolutionary Features:</strong> Enhanced neural firing with realistic synaptic delays (20-80ms), 
+                coordinated fiber bundle signaling with variable conduction speeds, neural oscillations at biologically 
+                accurate frequencies, transformer attention weights mapped to anatomical pathways, cascading activation 
+                with word-specific timing, and professional-grade analysis metrics. Animation speeds from 0.2x to 3.0x 
+                with multiple visualization modes including real-time processing.
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {!panelCollapsed && (
+          <div 
+            className="resize-handle"
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              right: 0,
+              width: 20,
+              height: 20,
+              cursor: 'nw-resize',
+              background: 'linear-gradient(135deg, transparent 0%, rgba(255,255,255,0.18) 100%)',
+              borderTopLeftRadius: 4
+            }}
+            onMouseDown={handleMouseDown}
+          >
+            <div style={{
+              position: 'absolute',
+              bottom: 2,
+              right: 2,
+              width: 3,
+              height: 3,
+              background: 'rgba(255,255,255,0.5)',
+              borderRadius: '50%'
+            }}></div>
+            <div style={{
+              position: 'absolute',
+              bottom: 2,
+              right: 8,
+              width: 3,
+              height: 3,
+              background: 'rgba(255,255,255,0.5)',
+              borderRadius: '50%'
+            }}></div>
+            <div style={{
+              position: 'absolute',
+              bottom: 8,
+              right: 2,
+              width: 3,
+              height: 3,
+              background: 'rgba(255,255,255,0.5)',
+              borderRadius: '50%'
+            }}></div>
+          </div>
+        )}
+      </div>
+      
+      <div 
+        ref={mountRef} 
+        style={{ width: '100%', height: '100%', cursor: isDragging || isResizing ? 'default' : 'grab' }}
+      />
+      
+      <div style={{ 
+        position: 'absolute', 
+        bottom: 20, 
+        right: 20, 
+        fontSize: '12px', 
+        opacity: 0.92, 
+        background: 'rgba(0,0,0,0.92)', 
+        padding: '18px 22px', 
+        borderRadius: '14px',
+        backdropFilter: 'blur(30px)',
+        border: '1px solid rgba(255,255,255,0.25)',
+        maxWidth: '340px'
+      }}>
+        <div style={{ fontWeight: 'bold', marginBottom: 10, color: '#00ff88', fontSize: '14px' }}>🧠 Advanced Neural Observatory</div>
+        <div style={{ color: '#ff6699', marginBottom: 8, fontSize: '11px' }}>
+          🔥 {Object.values(brainRegions).reduce((sum, r) => sum + r.neuronCount, 0)} enhanced neurons • {Object.keys(fiberBundles).length} fiber bundles • Neural oscillations
+        </div>
+        <div style={{ color: '#66ffcc', marginBottom: 8, fontSize: '11px' }}>
+          🧪 {Object.keys(modelOptions).length} transformer models • Advanced analysis modes • Real-time metrics
+        </div>
+        <div style={{ color: '#9966ff', marginBottom: 8, fontSize: '11px' }}>
+          🌊 3-40 Hz oscillations • Synaptic delays • Enhanced animations
+        </div>
+        <div style={{ color: '#aaa', fontSize: '10px' }}>
+          Status: {modelLoaded ? `${modelOptions[analysisOptions.modelType].name} Loaded` : 'Load Model Required'} • 
+          {isProcessing ? ' Advanced Analysis Active' : ' Ready for Processing'}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default NeuralObservatory;
